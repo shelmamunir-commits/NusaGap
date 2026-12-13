@@ -15,7 +15,7 @@ import folium
 from streamlit_folium import st_folium
 
 # ==============================================================================
-# 1. KONFIGURASI HALAMAN & ARSITEKTUR CSS (RICH BENTO + SLATE TEAL & GOLD)
+# 1. KONFIGURASI HALAMAN & ARSITEKTUR CSS
 # ==============================================================================
 st.set_page_config(
     page_title="NusaGap — Pemetaan Spasial & Multivariat IPM 2026",
@@ -66,17 +66,14 @@ st.markdown("""
         max-width: 1480px;
     }
 
-    /* Sidebar Deep Slate Teal */
+    /* Sidebar Deep Slate Teal & Dropdown Kontras Tinggi */
     [data-testid="stSidebar"] {
         background-color: var(--slate-dark) !important;
         border-top-right-radius: 26px;
         border-bottom-right-radius: 26px;
         box-shadow: 6px 0 28px rgba(24, 36, 35, 0.14);
     }
-    [data-testid="stSidebar"] * {
-        color: #F2F6F6 !important;
-    }
-    [data-testid="stSidebar"] .stSelectbox label {
+    [data-testid="stSidebar"] .stSelectbox label p {
         color: #B8C9C7 !important;
         font-size: 0.75rem !important;
         font-weight: 700 !important;
@@ -84,13 +81,19 @@ st.markdown("""
         letter-spacing: 0.06em;
     }
     [data-testid="stSidebar"] div[data-baseweb="select"] > div {
-        background-color: var(--slate-deeper) !important;
+        background-color: #263533 !important;
         border: 1px solid #4C6360 !important;
         border-radius: 12px !important;
         transition: all 0.25s ease;
     }
     [data-testid="stSidebar"] div[data-baseweb="select"] > div:hover {
         border-color: var(--ochre-gold) !important;
+    }
+    [data-testid="stSidebar"] div[data-baseweb="select"] span,
+    [data-testid="stSidebar"] div[data-baseweb="select"] div,
+    [data-testid="stSidebar"] div[data-baseweb="select"] svg {
+        color: #F2F6F6 !important;
+        fill: #F2F6F6 !important;
     }
 
     /* Top Navigation Pill Bar */
@@ -177,22 +180,40 @@ st.markdown("""
         animation: pulseDot 2s infinite ease-in-out;
     }
 
-    /* Bento Card */
+    /* Kapsul Putih Header Judul Section */
     .bento-card {
+        background: var(--card-surface);
+        border-radius: 999px;
+        padding: 0.65rem 1.35rem;
+        margin-bottom: 0.75rem;
+        box-shadow: 0 4px 16px rgba(54, 73, 71, 0.05);
+        border: 1px solid var(--border-subtle);
+        display: flex;
+        align-items: center;
+        transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+    .bento-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 20px rgba(54, 73, 71, 0.08);
+    }
+    .bento-card .section-eyebrow {
+        margin-bottom: 0 !important;
+    }
+
+    /* Kartu KPI Atas */
+    .kpi-card {
         background: var(--card-surface);
         border-radius: 20px;
         padding: 1.3rem 1.45rem;
         box-shadow: 0 4px 18px rgba(54, 73, 71, 0.04);
         border: 1px solid var(--border-subtle);
         transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1),
-                    box-shadow 0.28s cubic-bezier(0.16, 1, 0.3, 1),
-                    border-color 0.28s ease;
+                    box-shadow 0.28s cubic-bezier(0.16, 1, 0.3, 1);
         animation: fadeSlideUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
-    .bento-card:hover {
+    .kpi-card:hover {
         transform: translateY(-3px);
         box-shadow: 0 12px 26px rgba(54, 73, 71, 0.085);
-        border-color: rgba(54, 73, 71, 0.18);
     }
 
     .bento-dark {
@@ -360,7 +381,6 @@ def load_and_process_data():
     df = df.dropna(subset=fitur).reset_index(drop=True)
     df["Prov_Norm"] = df[col_prov].apply(normalize_prov_name)
 
-    # Winsorizing 5% - 95% & Standardisasi Z-Score
     df_wins = df[fitur].copy()
     for c in fitur:
         df_wins[c] = winsorize(df_wins[c], limits=[0.05, 0.05])
@@ -368,7 +388,6 @@ def load_and_process_data():
     scaler = StandardScaler()
     X_scaled = scaler.fit_transform(df_wins)
 
-    # Pemodelan 4 Algoritma
     k_opt = 3
     kmeans = KMeans(n_clusters=k_opt, random_state=42, n_init=10)
     df["K-Means"] = kmeans.fit_predict(X_scaled)
@@ -439,14 +458,12 @@ def build_indonesia_folium_map(df_all, label_column):
 
     stats_lookup = prov_agg.set_index("Prov_Norm").to_dict(orient="index")
 
-    # Peta dasar Esri Light Gray (mirip persis dengan referensi Leaflet)
     m = folium.Map(
         location=[-2.4, 118.0],
         zoom_start=5,
         tiles="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
         attr="Esri Light Gray"
     )
-    # Tambahkan layer label batas & nama laut/negara tipis
     folium.TileLayer(
         tiles="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
         attr="Esri Reference",
@@ -461,7 +478,6 @@ def build_indonesia_folium_map(df_all, label_column):
             list(sample_props.keys())[0]
         )
 
-        # Injeksi statistik agregat ke setiap feature GeoJSON untuk tooltip
         geojson_copy = json.loads(json.dumps(geojson_indo))
         for feat in geojson_copy["features"]:
             raw_name = feat["properties"].get(prop_key, "")
@@ -489,15 +505,15 @@ def build_indonesia_folium_map(df_all, label_column):
             if ipm_val is None:
                 return "#DCE3E2"
             if ipm_val >= 78.0:
-                return "#364947"  # Deep Slate Teal (Sangat Tinggi / Maju)
+                return "#364947"
             elif ipm_val >= 74.5:
-                return "#5F837F"  # Sage Teal (Menengah Atas)
+                return "#5F837F"
             elif ipm_val >= 71.5:
-                return "#E5A93B"  # Warm Ochre Gold (Menengah)
+                return "#E5A93B"
             elif ipm_val >= 68.0:
-                return "#E3743B"  # Terracotta Orange (Menengah Bawah)
+                return "#E3743B"
             else:
-                return "#D14949"  # Crimson Coral (Tertinggal / Prioritas)
+                return "#D14949"
 
         def style_function(feature):
             val = feature["properties"].get("IPM_Val")
@@ -549,7 +565,7 @@ with st.sidebar:
                     <circle cx="18" cy="18" r="2.5" fill="#FFFFFF"/>
                 </svg>
                 <div>
-                    <div style="font-weight:800; font-size:1.2rem; letter-spacing:0.04em; line-height:1.1;">NUSAGAP</div>
+                    <div style="font-weight:800; font-size:1.2rem; letter-spacing:0.04em; line-height:1.1; color:#FFFFFF;">NUSAGAP</div>
                     <div style="font-size:0.72rem; color:#B4C7C5; margin-top:2px;">Spatial & Multivariate Analytics</div>
                 </div>
             </div>
@@ -631,10 +647,9 @@ menu = st.radio(
 )
 
 # ==============================================================================
-# 6. HALAMAN 1: COMMAND CENTER (RICH BENTO + PETA LEAFLET FOLIUM + RANKING)
+# 6. HALAMAN 1: COMMAND CENTER
 # ==============================================================================
 if menu == "Command Center":
-    # --- BARIS 1: 4 KARTU KPI UTAMA ---
     k1, k2, k3, k4 = st.columns(4, gap="medium")
 
     cnt_maju = (df_view[label_col] == "Klaster 1 — Maju (Tinggi)").sum()
@@ -645,7 +660,7 @@ if menu == "Command Center":
 
     with k1:
         st.markdown(f"""
-        <div class="bento-card">
+        <div class="kpi-card">
             <div class="section-eyebrow">Rerata IPM Cakupan</div>
             <div class="kpi-value">{mean_ipm:.2f}</div>
             <span class="kpi-badge badge-teal">{len(df_view)} Kabupaten / Kota</span>
@@ -654,7 +669,7 @@ if menu == "Command Center":
 
     with k2:
         st.markdown(f"""
-        <div class="bento-card">
+        <div class="kpi-card">
             <div class="section-eyebrow">Klaster 1 — Maju</div>
             <div class="kpi-value">{cnt_maju}</div>
             <span class="kpi-badge badge-teal">{cnt_maju/total_v*100:.1f}% wilayah unggul</span>
@@ -663,7 +678,7 @@ if menu == "Command Center":
 
     with k3:
         st.markdown(f"""
-        <div class="bento-card">
+        <div class="kpi-card">
             <div class="section-eyebrow">Klaster 2 — Berkembang</div>
             <div class="kpi-value">{cnt_berkembang}</div>
             <span class="kpi-badge badge-gold">{cnt_berkembang/total_v*100:.1f}% wilayah transisi</span>
@@ -672,7 +687,7 @@ if menu == "Command Center":
 
     with k4:
         st.markdown(f"""
-        <div class="bento-card">
+        <div class="kpi-card">
             <div class="section-eyebrow">Klaster 3 — Tertinggal</div>
             <div class="kpi-value">{cnt_tertinggal}</div>
             <span class="kpi-badge badge-coral">{cnt_tertinggal/total_v*100:.1f}% prioritas akselerasi</span>
@@ -685,10 +700,9 @@ if menu == "Command Center":
     c_map, c_side = st.columns([2.2, 1.0], gap="medium")
 
     with c_map:
-        st.markdown('<div class="bento-card">', unsafe_allow_html=True)
         m_head1, m_head2 = st.columns([2, 1.15])
         with m_head1:
-            st.markdown(f"<div class='section-eyebrow'>Peta Geografis & Proyeksi Klaster ({metode_pilih})</div>", unsafe_allow_html=True)
+            st.markdown(f"<div class='bento-card'><div class='section-eyebrow'>Peta Geografis & Proyeksi Klaster ({metode_pilih})</div></div>", unsafe_allow_html=True)
         with m_head2:
             view_mode = st.selectbox(
                 "Mode Visualisasi",
@@ -755,8 +769,6 @@ if menu == "Command Center":
             )
             st.plotly_chart(fig_2d, use_container_width=True)
 
-        st.markdown('</div>', unsafe_allow_html=True)
-
     with c_side:
         row_metric = df_eval[df_eval["Metode Clustering"] == metode_pilih].iloc[0]
         sil_val = row_metric["Silhouette Score"]
@@ -782,8 +794,7 @@ if menu == "Command Center":
         ))
         fig_gauge.update_layout(height=160, margin=dict(l=15, r=15, t=15, b=5), paper_bgcolor="rgba(0,0,0,0)")
 
-        st.markdown('<div class="bento-card">', unsafe_allow_html=True)
-        st.markdown("<div class='section-eyebrow'>Validitas Kohesi Klaster</div>", unsafe_allow_html=True)
+        st.markdown("<div class='bento-card'><div class='section-eyebrow'>Validitas Kohesi Klaster</div></div>", unsafe_allow_html=True)
         st.plotly_chart(fig_gauge, use_container_width=True)
         st.markdown(f"""
             <div style="text-align:center; font-size:0.78rem; color:#5C6E6C; margin-top:-0.4rem;">
@@ -798,17 +809,15 @@ if menu == "Command Center":
                 <div style="font-size:0.68rem; font-weight:700; color:#B53E35;">TERENDAH (GAP {max_row[col_ipm] - min_row[col_ipm]:.2f})</div>
                 <div style="font-size:0.84rem; font-weight:700; color:#182423;">{min_row[col_wilayah]} ({min_row[col_ipm]:.2f})</div>
             </div>
-        </div>
         """, unsafe_allow_html=True)
 
     st.markdown("<div style='height:1rem;'></div>", unsafe_allow_html=True)
 
-    # --- BARIS 3: ANALITIK MENDALAM (TOP/BOTTOM 5 + DISTRIBUSI PROVINSI + PROFILING) ---
+    # --- BARIS 3: ANALITIK MENDALAM ---
     b1, b2, b3 = st.columns([1.05, 1.15, 1.0], gap="medium")
 
     with b1:
-        st.markdown('<div class="bento-card">', unsafe_allow_html=True)
-        st.markdown("<div class='section-eyebrow'>Peringkat Ekstrem IPM Wilayah</div>", unsafe_allow_html=True)
+        st.markdown("<div class='bento-card'><div class='section-eyebrow'>Peringkat Ekstrem IPM Wilayah</div></div>", unsafe_allow_html=True)
         tab_rank = st.radio("Kategori", ["Top 5 Tertinggi", "Bottom 5 Terendah"], horizontal=True, label_visibility="collapsed")
         if tab_rank == "Top 5 Tertinggi":
             sub_rank = df_view.nlargest(5, col_ipm)[[col_wilayah, col_prov, col_ipm]]
@@ -832,11 +841,9 @@ if menu == "Command Center":
             </div>
             """
         st.markdown(html_list, unsafe_allow_html=True)
-        st.markdown('</div>', unsafe_allow_html=True)
 
     with b2:
-        st.markdown('<div class="bento-card">', unsafe_allow_html=True)
-        st.markdown("<div class='section-eyebrow'>Komposisi Klaster pada 8 Provinsi Terpadat</div>", unsafe_allow_html=True)
+        st.markdown("<div class='bento-card'><div class='section-eyebrow'>Komposisi Klaster pada 8 Provinsi Terpadat</div></div>", unsafe_allow_html=True)
         top_provs = df[col_prov].value_counts().head(8).index
         df_top_prov = df[df[col_prov].isin(top_provs)]
         prov_stack = df_top_prov.groupby([col_prov, label_col]).size().reset_index(name="Jumlah")
@@ -861,11 +868,9 @@ if menu == "Command Center":
             font=dict(family="Plus Jakarta Sans", size=10.5)
         )
         st.plotly_chart(fig_stack, use_container_width=True)
-        st.markdown('</div>', unsafe_allow_html=True)
 
     with b3:
-        st.markdown('<div class="bento-card">', unsafe_allow_html=True)
-        st.markdown("<div class='section-eyebrow'>Proporsi Tipologi Nasional</div>", unsafe_allow_html=True)
+        st.markdown("<div class='bento-card'><div class='section-eyebrow'>Proporsi Tipologi Nasional</div></div>", unsafe_allow_html=True)
         comp = df_view[label_col].value_counts().reset_index()
         comp.columns = ["Tipologi", "Jumlah"]
         fig_donut = px.pie(
@@ -879,18 +884,15 @@ if menu == "Command Center":
             legend=dict(orientation="h", yanchor="top", y=-0.05, xanchor="center", x=0.5, font=dict(size=10))
         )
         st.plotly_chart(fig_donut, use_container_width=True)
-        st.markdown('</div>', unsafe_allow_html=True)
 
     st.markdown("<div style='height:1rem;'></div>", unsafe_allow_html=True)
 
     # --- BARIS 4: TABEL PROFILING LENGKAP ---
-    st.markdown('<div class="bento-card">', unsafe_allow_html=True)
-    st.markdown(f"<div class='section-eyebrow'>Matriks Profiling Karakteristik Rata-Rata Indikator ({metode_pilih})</div>", unsafe_allow_html=True)
+    st.markdown(f"<div class='bento-card'><div class='section-eyebrow'>Matriks Profiling Karakteristik Rata-Rata Indikator ({metode_pilih})</div></div>", unsafe_allow_html=True)
     prof_df = df_view.groupby(label_col)[fitur].mean().round(2)
     prof_df["Jumlah Kabupaten/Kota"] = df_view[label_col].value_counts()
     prof_df["Proporsi (%)"] = (prof_df["Jumlah Kabupaten/Kota"] / len(df_view) * 100).round(2)
     st.dataframe(prof_df.sort_values(by=col_ipm, ascending=False), use_container_width=True)
-    st.markdown('</div>', unsafe_allow_html=True)
 
 # ==============================================================================
 # 7. HALAMAN 2: EKSPLORASI & HEAD-TO-HEAD KOMPARASI WILAYAH
@@ -899,8 +901,7 @@ elif menu == "Eksplorasi & Komparasi Wilayah":
     c_search, c_detail = st.columns([1.45, 1.25], gap="medium")
 
     with c_search:
-        st.markdown('<div class="bento-card">', unsafe_allow_html=True)
-        st.markdown("<div class='section-eyebrow'>Direktori & Perbandingan Antarwilayah</div>", unsafe_allow_html=True)
+        st.markdown("<div class='bento-card'><div class='section-eyebrow'>Direktori & Perbandingan Antarwilayah</div></div>", unsafe_allow_html=True)
 
         col_sel1, col_sel2 = st.columns(2)
         semua_wil = sorted(df[col_wilayah].unique())
@@ -921,7 +922,6 @@ elif menu == "Eksplorasi & Komparasi Wilayah":
             [col_prov, col_wilayah, col_ipm, col_peng, col_hls, col_rls, label_col]
         ]
         st.dataframe(df_filtered.sort_values(by=col_ipm, ascending=False), use_container_width=True, height=340)
-        st.markdown('</div>', unsafe_allow_html=True)
 
     with c_detail:
         row_a = df[df[col_wilayah] == wilayah_a].iloc[0]
@@ -979,17 +979,14 @@ elif menu == "Eksplorasi & Komparasi Wilayah":
 # 8. HALAMAN 3: EVALUASI KOMPARATIF 4 MODEL & UJI STATISTIK ANOVA
 # ==============================================================================
 elif menu == "Evaluasi Model & Statistik":
-    st.markdown('<div class="bento-card">', unsafe_allow_html=True)
-    st.markdown("<div class='section-eyebrow'>Matriks Evaluasi Validasi Internal Empat Algoritma</div>", unsafe_allow_html=True)
+    st.markdown("<div class='bento-card'><div class='section-eyebrow'>Matriks Evaluasi Validasi Internal Empat Algoritma</div></div>", unsafe_allow_html=True)
     st.dataframe(df_eval, use_container_width=True)
-    st.markdown('</div>', unsafe_allow_html=True)
 
     st.markdown("<div style='height:1.1rem;'></div>", unsafe_allow_html=True)
 
     col_g1, col_g2 = st.columns(2, gap="medium")
     with col_g1:
-        st.markdown('<div class="bento-card">', unsafe_allow_html=True)
-        st.markdown("<div class='section-eyebrow'>Perbandingan Silhouette Score (Semakin Tinggi Semakin Baik)</div>", unsafe_allow_html=True)
+        st.markdown("<div class='bento-card'><div class='section-eyebrow'>Perbandingan Silhouette Score (Semakin Tinggi Semakin Baik)</div></div>", unsafe_allow_html=True)
         fig_sil = px.bar(
             df_eval, x="Metode Clustering", y="Silhouette Score",
             color="Metode Clustering",
@@ -998,11 +995,9 @@ elif menu == "Evaluasi Model & Statistik":
         )
         fig_sil.update_layout(showlegend=False, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#F7FAFA")
         st.plotly_chart(fig_sil, use_container_width=True)
-        st.markdown('</div>', unsafe_allow_html=True)
 
     with col_g2:
-        st.markdown('<div class="bento-card">', unsafe_allow_html=True)
-        st.markdown("<div class='section-eyebrow'>Validasi Signifikansi One-Way ANOVA (K-Means)</div>", unsafe_allow_html=True)
+        st.markdown("<div class='bento-card'><div class='section-eyebrow'>Validasi Signifikansi One-Way ANOVA (K-Means)</div></div>", unsafe_allow_html=True)
         anova_rows = []
         for col in fitur:
             groups = [g[col].values for _, g in df.groupby("K-Means_Label")]
@@ -1014,7 +1009,6 @@ elif menu == "Evaluasi Model & Statistik":
                 "Status Hipotesis": "Signifikan (p < 0.001)" if p_val < 0.001 else "Tidak Signifikan"
             })
         st.dataframe(pd.DataFrame(anova_rows), use_container_width=True, height=310)
-        st.markdown('</div>', unsafe_allow_html=True)
 
 # ==============================================================================
 # 9. HALAMAN 4: SIMULATOR KEBIJAKAN & RADAR CHART
@@ -1023,8 +1017,7 @@ elif menu == "Simulator Kebijakan":
     c_in, c_out = st.columns([1.2, 1.3], gap="medium")
 
     with c_in:
-        st.markdown('<div class="bento-card">', unsafe_allow_html=True)
-        st.markdown("<div class='section-eyebrow'>Parameter Simulasi Intervensi Daerah</div>", unsafe_allow_html=True)
+        st.markdown("<div class='bento-card'><div class='section-eyebrow'>Parameter Simulasi Intervensi Daerah</div></div>", unsafe_allow_html=True)
         st.markdown(
             "<p style='font-size:0.85rem; color:#5C6E6C; margin-bottom:1rem;'>"
             "Sesuaikan nilai keempat indikator di bawah ini untuk mensimulasikan pergeseran tipologi klaster "
@@ -1037,7 +1030,6 @@ elif menu == "Simulator Kebijakan":
         in_peng = st.slider("Pengeluaran per Kapita Disesuaikan (Ribu Rp)", 4500.0, 28000.0, 12200.0, 100.0)
         in_hls = st.slider("Harapan Lama Sekolah (Tahun)", 4.5, 18.5, 13.3, 0.1)
         in_rls = st.slider("Rata-rata Lama Sekolah (Tahun)", 2.0, 14.0, 9.0, 0.1)
-        st.markdown('</div>', unsafe_allow_html=True)
 
     with c_out:
         sample_scaled = scaler.transform([[in_ipm, in_peng, in_hls, in_rls]])
@@ -1095,7 +1087,5 @@ elif menu == "Simulator Kebijakan":
         </div>
         """, unsafe_allow_html=True)
 
-        st.markdown('<div class="bento-card">', unsafe_allow_html=True)
-        st.markdown("<div class='section-eyebrow'>Profil Radar Skenario vs Rerata Nasional</div>", unsafe_allow_html=True)
+        st.markdown("<div class='bento-card'><div class='section-eyebrow'>Profil Radar Skenario vs Rerata Nasional</div></div>", unsafe_allow_html=True)
         st.plotly_chart(fig_radar, use_container_width=True)
-        st.markdown('</div>', unsafe_allow_html=True)
